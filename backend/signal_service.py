@@ -1,3 +1,4 @@
+import base64
 import urllib.request
 import urllib.error
 import json
@@ -17,14 +18,23 @@ def log_signal(db, message_type, success, event_id=None, date_str=None, error=No
     db.commit()
 
 
-def send_signal_message(api_url, sender, recipient, message):
-    """POST to signal-cli-rest-api /v2/send. Returns (success, error_msg)."""
+def send_signal_message(api_url, sender, recipient, message, attachments=None):
+    """POST to signal-cli-rest-api /v2/send. Returns (success, error_msg).
+
+    attachments: optional [(filename, mime_type, bytes)], sent as the API's
+    `base64_attachments` data URIs, which carry the filename through.
+    """
     url = f'{api_url.rstrip("/")}/v2/send'
     payload = {
         'message': message,
         'number': sender,
         'recipients': [recipient]
     }
+    if attachments:
+        payload['base64_attachments'] = [
+            f'data:{mime};filename={name};base64,{base64.b64encode(data).decode("ascii")}'
+            for name, mime, data in attachments
+        ]
     data = json.dumps(payload).encode('utf-8')
     req = urllib.request.Request(
         url,
@@ -36,7 +46,8 @@ def send_signal_message(api_url, sender, recipient, message):
         method='POST'
     )
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        # An image takes longer to upload and for signal-cli to hand on
+        with urllib.request.urlopen(req, timeout=30 if attachments else 10) as resp:
             return True, None
     except urllib.error.HTTPError as e:
         body = e.read().decode('utf-8', errors='replace')
@@ -341,9 +352,41 @@ def notify_daily_summary(db, event_id, summary_date):
     sender    = get_setting(db, 'signal_sender')
     recipient = get_setting(db, 'signal_recipient')
     message   = build_daily_summary(event, availability, users, summary_date, db=db)
-    success, error = send_signal_message(api_url, sender, recipient, message)
+
+    image = times_attachment(db, event, summary_date)
+    if image:
+        success, error = send_signal_message(api_url, sender, recipient, message,
+                                             attachments=[image])
+        if not success:
+            # The summary is the point; the picture is extra. If the image is
+            # what got refused (an old signal-cli, a size limit), still send
+            # the words, and keep the reason on the log row.
+            image_error = error
+            success, error = send_signal_message(api_url, sender, recipient, message)
+            if success:
+                error = f'Sent without the times image: {image_error}'
+    else:
+        success, error = send_signal_message(api_url, sender, recipient, message)
     log_signal(db, 'daily_summary', success, event_id=event_id, date_str=summary_date, error=error)
     return success, error
+
+
+def times_attachment(db, event, day):
+    """The day's Times chart as an attachment, or None.
+
+    None when nobody gave a time that day — an empty chart says nothing the
+    text doesn't — and None if drawing it fails, which must never cost the
+    group its summary.
+    """
+    try:
+        import times_image
+        png = times_image.png_for_day(db, event, day)
+    except Exception as e:
+        print(f'Times image error: {e}')
+        return None
+    if not png:
+        return None
+    return (f'times-{day}.png', 'image/png', png)
 
 
 def everyone_available(db, event_id, changed_date):
