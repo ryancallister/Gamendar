@@ -294,6 +294,20 @@ Set up in **Admin → Signal Integration**:
 Signal adds two message types Discord doesn't have: the **nudge** (a DM to each
 person who hasn't finished their week) and **late changes**.
 
+### The times picture
+
+When at least one person has given a time for the day, the daily summary
+carries a picture of that day's **Times** chart — the same bars, overlap and
+note as the panel in the app. With no times given it's words only.
+
+- It shows availability only. Each person's blocked-out time (Work, Bedtime…)
+  stays private, so the bars the app draws on your own row are left out.
+- It's drawn on the server with Pillow and the app's own fonts (bundled in
+  `backend/assets/fonts`, SIL Open Font License), so there is nothing extra to
+  install alongside the container.
+- If signal-cli refuses the picture, the summary is resent without it and the
+  log says why; a summary is never lost to its attachment.
+
 Late changes answer the problem of a summary going stale: the group is told at
 09:00 that four people are free tonight, someone drops out at 10:30, and nobody
 finds out until they log in. With *Report late changes* enabled, that edit is
@@ -351,6 +365,8 @@ gamendar/
 │   ├── database.py           # SQLite schema & init
 │   ├── discord_service.py    # Discord message builders & send logic
 │   ├── signal_service.py     # Signal message builders, templates & send logic
+│   ├── times_image.py        # Draws the Times chart PNG for the Signal summary
+│   ├── assets/fonts/         # DM Sans + DM Mono for that picture (OFL)
 │   ├── scheduler_utils.py    # Shared "is it due yet / has it run today" helpers
 │   ├── Dockerfile
 │   └── requirements.txt
