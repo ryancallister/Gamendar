@@ -1320,6 +1320,10 @@
               <span>Enable Signal notifications</span>
             </label>
             <label style="display:flex;align-items:center;gap:10px;cursor:pointer">
+              <input type="checkbox" id="sig-times-image" style="width:18px;height:18px;accent-color:var(--accent)">
+              <span>Attach a picture of the day's Times chart to the daily summary <span style="color:var(--text3);font-size:12px">(only on days someone has given a time; blocked-out time is never shown)</span></span>
+            </label>
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer">
               <input type="checkbox" id="sig-nudge-enabled" style="width:18px;height:18px;accent-color:var(--accent)">
               <span>Auto-nudge users who haven't responded <span style="color:var(--text3);font-size:12px">(fires 24h after an event is created)</span></span>
             </label>
@@ -1337,7 +1341,7 @@
             <p class="section-title" style="margin-bottom:0.5rem">What gets posted automatically</p>
             <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--text2)">
               <div><span data-icon="calendar"></span> <strong style="color:var(--text)">New event</strong> — when an admin creates a new weekly event</div>
-              <div><span data-icon="list"></span> <strong style="color:var(--text)">Daily summary</strong> — who's available today, posted at the configured time</div>
+              <div><span data-icon="list"></span> <strong style="color:var(--text)">Daily summary</strong> — who's available today, posted at the configured time, with the Times chart attached if that's turned on</div>
               <div><span data-icon="refresh"></span> <strong style="color:var(--text)">Late changes</strong> — who changed today's answer after that summary went out</div>
               <div><span data-icon="sparkles"></span> <strong style="color:var(--text)">Everyone available</strong> — posted once when all active users mark a day as available</div>
               <div><span data-icon="send"></span> <strong style="color:var(--text)">Nudge</strong> — DMs each user with an incomplete week, 24h after event creation</div>
@@ -3130,6 +3134,8 @@ async function loadSignalSettings() {
     document.getElementById('sig-daily-time').value = data.signal_daily_time || '09:00';
     document.getElementById('sig-enabled').checked = data.signal_enabled === 'true';
     document.getElementById('sig-nudge-enabled').checked = data.signal_nudge_enabled === 'true';
+    // On unless an admin has turned it off
+    document.getElementById('sig-times-image').checked = data.signal_times_image_enabled !== 'false';
     document.getElementById('sig-changes-enabled').checked = data.signal_changes_enabled === 'true';
     document.getElementById('sig-changes-delay').value = data.signal_changes_delay ?? '5';
     const badge = document.getElementById('signal-status-badge');
@@ -3157,6 +3163,7 @@ async function saveSignalSettings() {
         signal_daily_time: document.getElementById('sig-daily-time').value,
         signal_enabled:   document.getElementById('sig-enabled').checked ? 'true' : 'false',
         signal_nudge_enabled: document.getElementById('sig-nudge-enabled').checked ? 'true' : 'false',
+        signal_times_image_enabled: document.getElementById('sig-times-image').checked ? 'true' : 'false',
         signal_changes_enabled: document.getElementById('sig-changes-enabled').checked ? 'true' : 'false',
         signal_changes_delay: document.getElementById('sig-changes-delay').value || '5'
       })

@@ -353,7 +353,7 @@ def notify_daily_summary(db, event_id, summary_date):
     recipient = get_setting(db, 'signal_recipient')
     message   = build_daily_summary(event, availability, users, summary_date, db=db)
 
-    image = times_attachment(db, event, summary_date)
+    image = times_attachment(db, event, summary_date) if times_image_enabled(db) else None
     if image:
         success, error = send_signal_message(api_url, sender, recipient, message,
                                              attachments=[image])
@@ -369,6 +369,12 @@ def notify_daily_summary(db, event_id, summary_date):
         success, error = send_signal_message(api_url, sender, recipient, message)
     log_signal(db, 'daily_summary', success, event_id=event_id, date_str=summary_date, error=error)
     return success, error
+
+
+def times_image_enabled(db):
+    """Admin setting: attach the Times chart to the daily summary. On by
+    default — it only ever appears on days someone has given a time."""
+    return get_setting(db, 'signal_times_image_enabled', 'true') == 'true'
 
 
 def times_attachment(db, event, day):
