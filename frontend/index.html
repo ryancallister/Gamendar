@@ -1901,10 +1901,10 @@ function formTimeRowHtml(iso, start, end, open) {
   const inline = open === null ? '' : ` style="display:${open ? 'flex' : 'none'}"`;
   return `<div class="af-time-row" id="af-time-${iso}"${inline}>
       <input type="time" id="af-start-${iso}" value="${esc(start)}" aria-label="Free from"
-        onchange="formSaveTime('${iso}')">
+        step="${TIME_STEP_SECONDS}" onchange="formSaveTime('${iso}')">
       <span class="af-time-sep">to</span>
       <input type="time" id="af-end-${iso}" value="${esc(end)}" aria-label="Free until"
-        onchange="formSaveTime('${iso}')">
+        step="${TIME_STEP_SECONDS}" onchange="formSaveTime('${iso}')">
       <button class="af-time-clear" onclick="formClearTime('${iso}')">Clear</button>
       <div class="af-time-hint">Optional — leave blank if you're free any time that day.</div>
     </div>`;
@@ -2121,6 +2121,31 @@ function fmtShort(mins) {
   return `${h12}${min ? ':' + String(min).padStart(2,'0') : ''}${h24 < 12 ? 'a' : 'p'}`;
 }
 
+// Times are picked on a quarter-hour grid: `step` on the input is what
+// makes the picker — the native wheel on a phone — offer 15-minute
+// increments instead of every minute. Not every browser enforces it on a
+// typed value, so anything off the grid is rounded on the way out. 900
+// seconds is what the attribute wants; the minutes are for the arithmetic.
+const TIME_STEP_SECONDS = 900;
+const TIME_STEP_MINUTES = TIME_STEP_SECONDS / 60;
+
+function snapTime(hhmm) {
+  const m = toMinutes(hhmm);
+  if (m === null) return hhmm || '';
+  const snapped = (Math.round(m / TIME_STEP_MINUTES) * TIME_STEP_MINUTES) % 1440;
+  return `${String(Math.floor(snapped / 60)).padStart(2,'0')}:${String(snapped % 60).padStart(2,'0')}`;
+}
+
+// Round what the field holds and show the rounding, so what you see saved
+// is what was saved.
+function snapTimeField(id) {
+  const el = document.getElementById(id);
+  if (!el) return '';
+  const snapped = snapTime(el.value);
+  if (snapped !== el.value) el.value = snapped;
+  return snapped;
+}
+
 function fmtRangeShort(start, end) {
   const s = toMinutes(start), e = toMinutes(end);
   if (s === null || e === null) return '';
@@ -2143,8 +2168,8 @@ function formToggleTime(iso) {
 function formDayStatus(iso) { return formState[iso]?.status || ''; }
 
 async function formSaveTime(iso) {
-  const start = document.getElementById(`af-start-${iso}`)?.value || '';
-  const end   = document.getElementById(`af-end-${iso}`)?.value || '';
+  const start = snapTimeField(`af-start-${iso}`);
+  const end   = snapTimeField(`af-end-${iso}`);
 
   // Half-filled is a normal in-between state while picking — wait for both.
   if (!start || !end) return;
@@ -3423,11 +3448,13 @@ function openScheduleBlock(id = null) {
     <div class="time-pair">
       <div class="form-group">
         <label>Busy from</label>
-        <input type="time" id="sb-start" value="${existing ? esc(existing.start_time) : '09:00'}">
+        <input type="time" id="sb-start" step="${TIME_STEP_SECONDS}"
+               value="${existing ? esc(existing.start_time) : '09:00'}">
       </div>
       <div class="form-group">
         <label>Until</label>
-        <input type="time" id="sb-end" value="${existing ? esc(existing.end_time) : '17:00'}">
+        <input type="time" id="sb-end" step="${TIME_STEP_SECONDS}"
+               value="${existing ? esc(existing.end_time) : '17:00'}">
         <div class="form-hint">An end before the start means past midnight, e.g. a 22:00–06:00 shift.</div>
       </div>
     </div>
@@ -3462,8 +3489,8 @@ async function saveScheduleBlock() {
   const body = {
     label: document.getElementById('sb-label').value,
     days: [...blockDays].sort((a, b) => a - b),
-    start_time: document.getElementById('sb-start').value,
-    end_time: document.getElementById('sb-end').value,
+    start_time: snapTimeField('sb-start'),
+    end_time: snapTimeField('sb-end'),
   };
   if (!body.days.length) {
     errEl.innerHTML = '<div class="error-msg">Pick at least one day</div>';
