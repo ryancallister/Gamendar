@@ -466,9 +466,12 @@
   .af-arrow:not(:disabled):hover { color: var(--text); border-color: var(--text3); }
   .af-arrow:disabled { opacity: 0.28; cursor: default; }
 
-  .af-chips { flex: 1; display: flex; justify-content: center; gap: 5px; }
+  /* Seven chips and two arrows don't fit the narrowest phones at full size,
+     so the chips give up width (staying round) rather than overflow. */
+  .af-chips { flex: 1; min-width: 0; display: flex; justify-content: center; gap: clamp(2px, 1.2vw, 5px); }
   .af-chip {
-    width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; position: relative;
+    flex: 0 1 30px; min-width: 0; aspect-ratio: 1 / 1; padding: 0;
+    border-radius: 50%; position: relative;
     border: 1px solid var(--border2); background: var(--bg); color: var(--text3);
     font-family: var(--font); font-size: 12px; font-weight: 700; cursor: pointer;
     transition: background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
@@ -519,15 +522,39 @@
   /* Both times across the first line, hint and Clear sharing the second */
   .afc-panel .af-time-row {
     display: grid; align-items: center; gap: 8px;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     grid-template-areas: "start sep end" "hint hint clear";
   }
   .afc-panel .af-time-row input[type="time"]:first-of-type { grid-area: start; }
   .afc-panel .af-time-sep { grid-area: sep; text-align: center; }
   .afc-panel .af-time-row input[type="time"]:last-of-type { grid-area: end; }
-  .afc-panel .af-time-row input[type="time"] { width: 100%; box-sizing: border-box; }
+  .afc-panel .af-time-row input[type="time"] { width: 100%; min-width: 0; box-sizing: border-box; }
   .afc-panel .af-time-hint { grid-area: hint; }
   .afc-panel .af-time-clear { grid-area: clear; margin-left: 0; justify-self: end; }
+
+  /* ── Touch time picker: hour : minute AM/PM ───────────────── */
+  .tp { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+  .tp select, .form-group .tp select {
+    height: 40px; padding: 0 2px 0 8px; border-radius: 8px; box-sizing: border-box;
+    background: var(--bg); border: 1px solid var(--border2); color: var(--text);
+    font-family: var(--font); font-size: 16px; outline: none; color-scheme: dark;
+    cursor: pointer;
+  }
+  .tp select:focus { border-color: var(--accent); }
+  /* Room for "12" / "45" beside the native arrow without clipping */
+  .tp .tp-h, .tp .tp-m { width: 3.9em; }
+  .tp .tp-p { width: 4.3em; }
+  .tp-colon { color: var(--text3); font-weight: 600; }
+
+  .af-time-picks { flex-direction: column; align-items: stretch; gap: 8px; }
+  /* Undo the native row's grid, including its centring */
+  .afc-panel .af-time-row.af-time-picks { display: flex; align-items: stretch; }
+  /* Wraps the label above the selects on the narrowest phones */
+  .tp-row { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; }
+  .tp-label { width: 3.2em; flex-shrink: 0; font-size: 13px; color: var(--text2); }
+  .tp-foot { display: flex; align-items: flex-start; gap: 10px; }
+  .tp-foot .af-time-hint { flex: 1 1 0; min-width: 0; }
+  .tp-foot .af-time-clear { margin-left: 0; flex-shrink: 0; }
 
   @keyframes af-slide-next { from { opacity: 0; transform: translateX(26%); } to { opacity: 1; transform: none; } }
   @keyframes af-slide-prev { from { opacity: 0; transform: translateX(-26%); } to { opacity: 1; transform: none; } }
@@ -1899,14 +1926,23 @@ function formListHtml(ev) {
 
 function formTimeRowHtml(iso, start, end, open) {
   const inline = open === null ? '' : ` style="display:${open ? 'flex' : 'none'}"`;
+  const save = `formSaveTime('${iso}')`;
+  const hint = `<div class="af-time-hint">Optional — leave blank if you're free any time that day.</div>`;
+  const clear = `<button class="af-time-clear" onclick="formClearTime('${iso}')">Clear</button>`;
+  if (useTimeSelects()) {
+    // Three selects a side won't share a phone's width, so one row each.
+    return `<div class="af-time-row af-time-picks" id="af-time-${iso}"${inline}>
+        <div class="tp-row"><span class="tp-label">From</span>${timeFieldHtml(`af-start-${iso}`, start, 'Free from', save)}</div>
+        <div class="tp-row"><span class="tp-label">Until</span>${timeFieldHtml(`af-end-${iso}`, end, 'Free until', save)}</div>
+        <div class="tp-foot">${hint}${clear}</div>
+      </div>`;
+  }
   return `<div class="af-time-row" id="af-time-${iso}"${inline}>
-      <input type="time" id="af-start-${iso}" value="${esc(start)}" aria-label="Free from"
-        step="${TIME_STEP_SECONDS}" onchange="formSaveTime('${iso}')">
+      ${timeFieldHtml(`af-start-${iso}`, start, 'Free from', save)}
       <span class="af-time-sep">to</span>
-      <input type="time" id="af-end-${iso}" value="${esc(end)}" aria-label="Free until"
-        step="${TIME_STEP_SECONDS}" onchange="formSaveTime('${iso}')">
-      <button class="af-time-clear" onclick="formClearTime('${iso}')">Clear</button>
-      <div class="af-time-hint">Optional — leave blank if you're free any time that day.</div>
+      ${timeFieldHtml(`af-end-${iso}`, end, 'Free until', save)}
+      ${clear}
+      ${hint}
     </div>`;
 }
 
@@ -1986,7 +2022,7 @@ function formToggleExtra(iso) {
   if (!panel) return;
   const showing = panel.style.display !== 'none';
   panel.style.display = showing ? 'none' : 'block';
-  if (!showing) document.getElementById(`af-start-${iso}`)?.focus();
+  if (!showing) panel.querySelector('select, input:not([type="hidden"])')?.focus();
 }
 
 function formGoDay(delta) { formShowDay(formIndex + delta, delta > 0 ? 'next' : 'prev'); }
@@ -2142,8 +2178,84 @@ function snapTimeField(id) {
   const el = document.getElementById(id);
   if (!el) return '';
   const snapped = snapTime(el.value);
-  if (snapped !== el.value) el.value = snapped;
+  if (snapped !== el.value) { el.value = snapped; syncTimePicker(id); }
   return snapped;
+}
+
+// ── Picking a time on a touch screen ─────────────────────────────
+// `step` shapes the desktop spinner, but the touch pickers — Android's
+// clock dial, iOS's wheel — ignore it and offer every minute. On a touch
+// screen a time is therefore three native selects instead: hour, a minute
+// that can only be :00 :15 :30 or :45, and AM/PM. Each still opens the
+// platform's own list or wheel. They write into a hidden input carrying
+// the id and onchange the plain <input type="time"> would have had, so
+// everything that reads or saves a time is the same in both shapes.
+const TOUCH_MQ = window.matchMedia('(pointer: coarse)');
+function useTimeSelects() { return TOUCH_MQ.matches; }
+
+const pad2 = n => String(n).padStart(2, '0');
+
+function timeFieldHtml(id, value, label, onchange) {
+  if (!useTimeSelects()) {
+    return `<input type="time" id="${id}" value="${esc(value || '')}" aria-label="${label}"
+      step="${TIME_STEP_SECONDS}"${onchange ? ` onchange="${onchange}"` : ''}>`;
+  }
+  const m = toMinutes(value);
+  const has = m !== null;
+  const h24 = has ? Math.floor(m / 60) : null;
+  const mm = has ? m % 60 : 0;
+  const h12 = has ? (h24 % 12 || 12) : null;
+  const pm = has ? h24 >= 12 : true;          // unset defaults to evening
+  const mins = [0, 15, 30, 45];
+  // A time saved before the quarter-hour grid keeps its own minute on
+  // screen until it's changed, rather than silently showing another.
+  if (has && !mins.includes(mm)) { mins.push(mm); mins.sort((a, b) => a - b); }
+  const hours = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  return `<span class="tp" data-for="${id}" role="group" aria-label="${label}">
+      <input type="hidden" id="${id}" value="${esc(value || '')}"${onchange ? ` onchange="${onchange}"` : ''}>
+      <select class="tp-h" aria-label="${label} hour" onchange="timePicked('${id}')">
+        <option value=""${has ? '' : ' selected'}>--</option>
+        ${hours.map(h => `<option value="${h}"${h === h12 ? ' selected' : ''}>${h}</option>`).join('')}
+      </select><span class="tp-colon">:</span><select class="tp-m" aria-label="${label} minutes"
+        onchange="timePicked('${id}')">
+        ${mins.map(x => `<option value="${x}"${x === mm ? ' selected' : ''}>${pad2(x)}</option>`).join('')}
+      </select><select class="tp-p" aria-label="${label} AM or PM" onchange="timePicked('${id}')">
+        <option value="am"${pm ? '' : ' selected'}>AM</option>
+        <option value="pm"${pm ? ' selected' : ''}>PM</option>
+      </select>
+    </span>`;
+}
+
+// The selects changed: compose HH:MM into the hidden field and let its own
+// onchange do whatever the native input's would have.
+function timePicked(id) {
+  const box = document.querySelector(`.tp[data-for="${id}"]`);
+  const field = document.getElementById(id);
+  if (!box || !field) return;
+  const h = box.querySelector('.tp-h').value;
+  let value = '';
+  if (h !== '') {
+    const pm = box.querySelector('.tp-p').value === 'pm';
+    value = `${pad2((+h % 12) + (pm ? 12 : 0))}:${pad2(+box.querySelector('.tp-m').value)}`;
+  }
+  if (field.value === value) return;
+  field.value = value;
+  field.dispatchEvent(new Event('change'));
+}
+
+// The hidden field was set from code (cleared, rounded): show it.
+function syncTimePicker(id) {
+  const box = document.querySelector(`.tp[data-for="${id}"]`);
+  const field = document.getElementById(id);
+  if (!box || !field) return;
+  const m = toMinutes(field.value);
+  const hSel = box.querySelector('.tp-h'), mSel = box.querySelector('.tp-m');
+  if (m === null) { hSel.value = ''; return; }
+  const mm = m % 60;
+  if (![...mSel.options].some(o => +o.value === mm)) mSel.add(new Option(pad2(mm), String(mm)));
+  hSel.value = String(Math.floor(m / 60) % 12 || 12);
+  mSel.value = String(mm);
+  box.querySelector('.tp-p').value = Math.floor(m / 60) >= 12 ? 'pm' : 'am';
 }
 
 function fmtRangeShort(start, end) {
@@ -2162,7 +2274,7 @@ function formToggleTime(iso) {
   if (!row) return;
   const showing = row.style.display !== 'none';
   row.style.display = showing ? 'none' : 'flex';
-  if (!showing) document.getElementById(`af-start-${iso}`)?.focus();
+  if (!showing) row.querySelector('select, input:not([type="hidden"])')?.focus();
 }
 
 function formDayStatus(iso) { return formState[iso]?.status || ''; }
@@ -2187,6 +2299,8 @@ async function formClearTime(iso) {
   const endEl   = document.getElementById(`af-end-${iso}`);
   if (startEl) startEl.value = '';
   if (endEl) endEl.value = '';
+  syncTimePicker(`af-start-${iso}`);
+  syncTimePicker(`af-end-${iso}`);
 
   const status = formDayStatus(iso);
   if (!status) {
@@ -3448,13 +3562,11 @@ function openScheduleBlock(id = null) {
     <div class="time-pair">
       <div class="form-group">
         <label>Busy from</label>
-        <input type="time" id="sb-start" step="${TIME_STEP_SECONDS}"
-               value="${existing ? esc(existing.start_time) : '09:00'}">
+        ${timeFieldHtml('sb-start', existing ? existing.start_time : '09:00', 'Busy from', '')}
       </div>
       <div class="form-group">
         <label>Until</label>
-        <input type="time" id="sb-end" step="${TIME_STEP_SECONDS}"
-               value="${existing ? esc(existing.end_time) : '17:00'}">
+        ${timeFieldHtml('sb-end', existing ? existing.end_time : '17:00', 'Until', '')}
         <div class="form-hint">An end before the start means past midnight, e.g. a 22:00–06:00 shift.</div>
       </div>
     </div>
