@@ -298,7 +298,9 @@ person who hasn't finished their week) and **late changes**.
 
 When at least one person has given a time for the day, the daily summary
 carries a picture of that day's **Times** chart — the same bars, overlap and
-note as the panel in the app. With no times given it's words only.
+note as the panel in the app. With no times given it's words only. It's on by
+default; turn it off with *Attach a picture of the day's Times chart* in
+**Admin → Signal Integration**.
 
 - It shows availability only. Each person's blocked-out time (Work, Bedtime…)
   stays private, so the bars the app draws on your own row are left out.

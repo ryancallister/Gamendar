@@ -34,6 +34,7 @@ def get_signal_settings(current_user):
         'signal_nudge_enabled': get_setting(db, 'signal_nudge_enabled', 'false'),
         'signal_changes_enabled': get_setting(db, 'signal_changes_enabled', 'false'),
         'signal_changes_delay': str(change_delay_minutes(db)),
+        'signal_times_image_enabled': get_setting(db, 'signal_times_image_enabled', 'true'),
         'signal_configured': signal_configured(db),
     })
 
@@ -45,7 +46,8 @@ def save_signal_settings(current_user):
     db = get_db()
     allowed = ['signal_api_url', 'signal_sender', 'signal_recipient',
                'signal_enabled', 'signal_daily_time', 'signal_nudge_enabled',
-               'signal_changes_enabled', 'signal_changes_delay']
+               'signal_changes_enabled', 'signal_changes_delay',
+               'signal_times_image_enabled']
     for key in allowed:
         if key in data:
             db.execute(
